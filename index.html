@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Photobooth</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <header>
+    <h1>Photobooth</h1>
+    <p>Pilih frame, pilih efek, lalu jepret dan unduh.</p>
+  </header>
+
+  <main>
+    <!-- ========== Kolom kiri: kamera + efek ========== -->
+    <section class="col">
+      <div class="card">
+        <h2>Kamera</h2>
+
+        <div class="stage">
+          <video id="video" playsinline muted autoplay></video>
+          <div id="camMessage">Mengaktifkan kamera…</div>
+          <div id="countdown"></div>
+          <div id="flash"></div>
+        </div>
+
+        <div class="row">
+          <button class="primary" id="shootBtn" disabled>📸 Mulai Foto</button>
+
+          <label class="field">Timer
+            <select id="timer">
+              <option>1</option>
+              <option selected>3</option>
+              <option>5</option>
+              <option>10</option>
+            </select> dtk
+          </label>
+
+          <label class="field"><input type="checkbox" id="mirror" checked> Mirror</label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Efek</h2>
+        <div class="chips" id="effects"></div>
+      </div>
+    </section>
+
+    <!-- ========== Kolom kanan: frame + hasil ========== -->
+    <section class="col">
+      <div class="card">
+        <h2>Frame</h2>
+        <div class="frames" id="frameMenu"></div>
+        <input type="file" id="frameFile" accept="image/*" hidden>
+        <p class="hint" id="info"></p>
+      </div>
+
+      <div class="card">
+        <h2>Hasil</h2>
+
+        <div class="result">
+          <canvas id="output" hidden></canvas>
+          <p class="hint" id="emptyHint">Belum ada foto. Tekan “Mulai Foto”.</p>
+        </div>
+
+        <div class="row">
+          <button class="primary" id="downloadBtn" disabled>⬇ Unduh PNG</button>
+          <button id="retakeBtn" disabled>Ulangi</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
