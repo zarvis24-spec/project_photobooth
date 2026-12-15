@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Photobooth</title>
+  <style>
+/* ========== Tema (terang / gelap) ========== */
+:root {
+  --bg: #faf7f2;
+  --card: #ffffff;
+  --ink: #231f1b;
+  --muted: #7a716a;
+  --line: #e6dfd6;
+  --accent: #d94f2b;
+  --accent-ink: #ffffff;
+
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #181614;
+    --card: #24201d;
+    --ink: #f3ece4;
+    --muted: #a39a91;
+    --line: #3a342f;
+    --accent: #ff7a52;
+    --accent-ink: #1a1109;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #181614;
+  --card: #24201d;
+  --ink: #f3ece4;
+  --muted: #a39a91;
+  --line: #3a342f;
+  --accent: #ff7a52;
+  --accent-ink: #1a1109;
+  color-scheme: dark;
+}
+
+/* ========== Dasar ========== */
+* { box-sizing: border-box; }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.45 "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+header,
+main {
+  max-width: 1000px;
+  margin: auto;
+  padding: 0 20px;
+}
+
+header { padding-top: 20px; }
+header p { margin: 2px 0 12px; color: var(--muted); }
+
+h1 {
+  margin: 0;
+  font: 700 28px Georgia, "Times New Roman", serif;
+  letter-spacing: -0.5px;
+}
+
+main {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  align-items: start;
+  padding-bottom: 40px;
+}
+@media (max-width: 780px) {
+  main { grid-template-columns: 1fr; }
+}
+
+.col { display: grid; gap: 18px; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px;
+}
+.card h2 {
+  margin: 0 0 12px;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ========== Kamera ========== */
+.stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+}
+.stage video { width: 100%; height: 100%; object-fit: cover; }
+
+#countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 700 120px Georgia, serif;
+  color: #fff;
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+#flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#camMessage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  text-align: center;
+  font-size: 14px;
+  color: #ddd;
+}
+
+/* ========== Form ========== */
+[hidden] { display: none !important; }
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+button,
+select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+button.primary {
+  padding: 10px 18px;
+  font-weight: 700;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.on { outline: 2px solid var(--accent); }
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { padding: 6px 12px; font-size: 13px; border-radius: 99px; }
+
+/* ========== Menu frame ========== */
+.frames {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 10px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: center;
+  border-radius: 12px;
+}
+
+.tile .thumb {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--line);
+  font-size: 26px;
+}
+.tile img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ========== Hasil ========== */
+.result {
+  display: grid;
+  place-items: center;
+  min-height: 180px;
+  padding: 14px;
+  border-radius: 12px;
+  background: repeating-conic-gradient(var(--line) 0 25%, transparent 0 50%) 0 0 / 16px 16px;
+}
+
+#output {
+  display: block;
+  max-width: 100%;
+  max-height: 560px;
+  border-radius: 4px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
+}
+
+.hint { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+
+/* ========== Pengatur jumlah foto ========== */
+.step {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+  border-radius: 50%;
+}
+
+#shotCount {
+  min-width: 24px;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.thumbs figure { margin: 0; width: 120px; display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 4px; }
+.thumbs canvas { grid-column: 1 / -1; width: 100%; border-radius: 6px; }
+.thumbs button { padding: 4px; font-size: 12px; }
+#clip { width: 100%; margin-top: 8px; }
+#music { max-width: 220px; }
+</style>
+</head>
+
+<body>
+  <header>
+    <h1>Photobooth</h1>
+    <p>Pilih frame, pilih efek, lalu jepret dan unduh.</p>
+  </header>
+
+  <main>
+    <!-- ========== Kolom kiri: kamera + efek ========== -->
+    <section class="col">
+      <div class="card">
+        <h2>Kamera</h2>
+
+        <div class="stage">
+          <video id="video" playsinline muted autoplay></video>
+          <div id="camMessage">Mengaktifkan kamera…</div>
+          <div id="countdown"></div>
+          <div id="flash"></div>
+        </div>
+
+        <div class="row">
+          <button type="button" id="camBtn">🔄 Kamera depan/belakang</button>
+          <label class="field">Lagu <input type="file" id="music" accept="audio/*"></label>
+        </div>
+        <div class="row">
+          <button class="primary" id="shootBtn" disabled>📸 Mulai Foto</button>
+
+          <label class="field">Timer
+            <select id="timer">
+              <option>1</option>
+              <option selected>3</option>
+              <option>5</option>
+              <option>10</option>
+            </select> dtk
+          </label>
+
+          <div class="field">Jumlah foto
+            <button type="button" class="step" id="shotMinus" aria-label="Kurangi jumlah foto">−</button>
+            <output id="shotCount">3</output>
+            <button type="button" class="step" id="shotPlus" aria-label="Tambah jumlah foto">+</button>
+            <span>(1–10)</span>
+          </div>
+
+          <label class="field"><input type="checkbox" id="mirror" checked> Mirror</label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Efek</h2>
+        <div class="chips" id="effects"></div>
+      </div>
+    </section>
+
+    <!-- ========== Kolom kanan: frame + hasil ========== -->
+    <section class="col">
+      <div class="card">
+        <h2>Frame</h2>
+        <div class="frames" id="frameMenu"></div>
+        <div class="row" id="adminBar" hidden>
+          <button type="button" id="addFrame">＋ Tambah frame</button>
+          <button type="button" id="delFrame">Hapus frame terpilih</button>
+        </div>
+        <input type="file" id="frameFile" accept="image/*" hidden>
+        <p class="hint" id="info"></p>
+      </div>
+
+      <div class="card">
+        <h2>Hasil</h2>
+
+        <div class="result">
+          <canvas id="output" hidden></canvas>
+          <p class="hint" id="emptyHint">Belum ada foto. Tekan “Mulai Foto”.</p>
+        </div>
+
+        <label class="field">Tata letak strip
+          <select id="cols"><option value="0">Otomatis</option><option value="1">1 kolom</option><option value="2">2 kolom</option><option value="3">3 kolom</option></select>
+        </label>
+        <div class="thumbs" id="thumbs"></div>
+
+        <div class="row">
+          <button type="button" id="videoBtn" disabled>🎞 Buat video pendek</button>
+          <button type="button" id="driveBtn" disabled>☁ Simpan ke Drive</button>
+        </div>
+        <p class="hint" id="status" role="status"></p>
+        <video id="clip" controls playsinline hidden></video>
+
+        <div class="row">
+          <button class="primary" id="downloadBtn" disabled>⬇ Unduh PNG</button>
+          <button id="retakeBtn" disabled>Ulangi</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://accounts.google.com/gsi/client" async></script>
+  <script>
+"use strict";
+
+/* ==================================================================
+   Konfigurasi
+   ================================================================== */
+
+/* Daftar frame yang bisa dipilih customer.
+   Tambah frame baru: simpan gambarnya di folder frames/, lalu tambah satu baris di sini.
+   Kotak foto pada gambar harus berwarna putih polos (JPG) atau transparan (PNG). */
+const FRAMES = [
+  { name: "Voice Master → IBDR", src: "frames/voice-master-ibdr.jpg" },
+  // { name: "Nama frame", src: "frames/nama-file.png" },
+];
+
+const FILTERS = {
+  "Normal": "none",
+  "Hitam Putih": "grayscale(1) contrast(1.1)",
+  "Sepia": "sepia(.85) contrast(1.05)",
+  "Vintage": "sepia(.45) contrast(.9) brightness(1.05) saturate(.8)",
+  "Hangat": "sepia(.3) saturate(1.3) brightness(1.08)",
+  "Dingin": "hue-rotate(185deg) saturate(.9) brightness(1.05)",
+  "Vivid": "saturate(2) contrast(1.15)",
+};
+
+const MAX_FRAME_SIDE = 2400;  // sisi terpanjang frame (px); lebih besar akan diperkecil
+const WHITE_THRESHOLD = 250;  // piksel dianggap "putih" bila R, G, B >= nilai ini
+const MIN_SHOTS = 1;      // jumlah foto per sesi bisa diatur 1 sampai 10
+const MAX_SHOTS = 10;
+const DEFAULT_SHOTS = 3;
+
+// Strip sederhana (tanpa frame): 1 kolom (sampai 4 foto) atau 2 kolom (lebih dari 4 foto)
+const PLAIN_STRIP = { cellW: 600, cellH: 450, border: 32, gap: 16, radius: 8 };
+
+/* ==================================================================
+   Helper & state
+   ================================================================== */
+const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const video = $("video");
+const output = $("output");
+const outCtx = output.getContext("2d");
+
+let facingMode = "user";
+let plainCols = 0;          // 0 = otomatis
+let shots = [];             // foto mentah (canvas) hasil jepretan
+let busy = false;           // true selama sesi pemotretan
+let filterName = "Normal";
+let frame = null;           // { canvas, slots } atau null = strip sederhana
+let shotTotal = DEFAULT_SHOTS;    // jumlah foto yang diatur pengguna (1-10)
+let sessionTotal = DEFAULT_SHOTS; // jumlah foto pada hasil yang sedang ditampilkan
+
+/* ==================================================================
+   1. Efek
+   ================================================================== */
+function buildEffects() {
+  for (const name of Object.keys(FILTERS)) {
+    const btn = document.createElement("button");
+    btn.textContent = name;
+    btn.onclick = () => {
+      filterName = name;
+      video.style.filter = FILTERS[name];
+      for (const other of $("effects").children) other.classList.toggle("on", other === btn);
+    };
+    if (name === filterName) btn.classList.add("on");
+    $("effects").appendChild(btn);
+  }
+}
+
+function applyMirror() {
+  video.style.transform = $("mirror").checked ? "scaleX(-1)" : "none";
+}
+
+/* ==================================================================
+   2. Kamera
+   ================================================================== */
+async function startCamera() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    $("camMessage").textContent = "Browser ini tidak mendukung kamera.";
+    return;
+  }
+
+  try {
+    video.srcObject = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode, width: { ideal: 1280 }, height: { ideal: 960 } },
+      audio: false,
+    });
+    await video.play();
+    $("camMessage").hidden = true;
+    $("shootBtn").disabled = false;
+  } catch {
+    $("camMessage").innerHTML =
+      "Kamera tidak bisa diakses.<br>Izinkan akses kamera di browser, lalu muat ulang halaman.";
+  }
+}
+
+/* ==================================================================
+   3. Deteksi slot foto pada frame (kotak putih atau transparan)
+   ================================================================== */
+
+/** Ambil rentang [awal, akhir] dari hitungan per baris/kolom yang cukup "padat". */
+function denseRange(counts) {
+  const max = Math.max(...counts);
+  let a = 0;
+  let b = counts.length - 1;
+  while (a < b && counts[a] < max * 0.5) a++;
+  while (b > a && counts[b] < max * 0.5) b--;
+  return [a, b];
+}
+
+/** Bangun slot (persegi + mask piksel putih) dari satu area putih yang terhubung. */
+function makeSlot(label, id, W, x0, y0, x1, y1) {
+  let rx = 0, ry = 0;
+  let rw = x1 - x0 + 1;
+  let rh = y1 - y0 + 1;
+
+  // Buang bagian yang "bocor" (stiker, teks) agar tersisa kotak utama.
+  for (let pass = 0; pass < 2; pass++) {
+    const cols = new Int32Array(rw);
+    for (let y = 0; y < rh; y++) {
+      const row = (y0 + ry + y) * W + x0 + rx;
+      for (let x = 0; x < rw; x++) if (label[row + x] === id) cols[x]++;
+    }
+    const [colStart, colEnd] = denseRange(cols);
+    rx += colStart;
+    rw = colEnd - colStart + 1;
+
+    const rows = new Int32Array(rh);
+    for (let y = 0; y < rh; y++) {
+      const row = (y0 + ry + y) * W + x0 + rx;
+      for (let x = 0; x < rw; x++) if (label[row + x] === id) rows[y]++;
+    }
+    const [rowStart, rowEnd] = denseRange(rows);
+    ry += rowStart;
+    rh = rowEnd - rowStart + 1;
+  }
+
+  const mask = new Uint8Array(rw * rh);
+  for (let y = 0; y < rh; y++) {
+    const row = (y0 + ry + y) * W + x0 + rx;
+    for (let x = 0; x < rw; x++) mask[y * rw + x] = label[row + x] === id ? 1 : 0;
+  }
+  return { x: x0 + rx, y: y0 + ry, w: rw, h: rh, mask };
+}
+
+/** Urutkan slot: kolom kiri ke kanan, tiap kolom atas ke bawah. */
+function sortSlots(slots) {
+  const columns = [];
+  for (const slot of [...slots].sort((a, b) => a.x - b.x)) {
+    const column = columns.find((c) => Math.abs(c.x - slot.x) < slot.w * 0.5);
+    if (column) column.items.push(slot);
+    else columns.push({ x: slot.x, items: [slot] });
+  }
+  return {
+    columns: columns.length,
+    slots: columns.flatMap((c) => c.items.sort((a, b) => a.y - b.y)),
+  };
+}
+
+/** Cari area putih/transparan besar pada gambar frame = slot foto. */
+function detectSlots(canvas) {
+  const W = canvas.width;
+  const H = canvas.height;
+  const data = canvas.getContext("2d").getImageData(0, 0, W, H).data;
+
+  const open = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) {
+    const a = data[i * 4 + 3];
+    const isWhite =
+      a >= 250 &&
+      data[i * 4] >= WHITE_THRESHOLD &&
+      data[i * 4 + 1] >= WHITE_THRESHOLD &&
+      data[i * 4 + 2] >= WHITE_THRESHOLD;
+    open[i] = a < 20 || isWhite ? 1 : 0;
+  }
+
+  const label = new Int32Array(W * H);
+  const stack = new Int32Array(W * H);
+  const minArea = W * H * 0.015;
+  const slots = [];
+  let id = 0;
+
+  for (let start = 0; start < W * H; start++) {
+    if (!open[start] || label[start]) continue;
+
+    id++;
+    let sp = 0;
+    stack[sp++] = start;
+    label[start] = id;
+    let minX = W, minY = H, maxX = 0, maxY = 0, count = 0;
+
+    while (sp) {
+      const p = stack[--sp];
+      const x = p % W;
+      const y = (p - x) / W;
+      count++;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+
+      if (x > 0     && open[p - 1] && !label[p - 1]) { label[p - 1] = id; stack[sp++] = p - 1; }
+      if (x < W - 1 && open[p + 1] && !label[p + 1]) { label[p + 1] = id; stack[sp++] = p + 1; }
+      if (y > 0     && open[p - W] && !label[p - W]) { label[p - W] = id; stack[sp++] = p - W; }
+      if (y < H - 1 && open[p + W] && !label[p + W]) { label[p + W] = id; stack[sp++] = p + W; }
+    }
+
+    const isBackground = maxX - minX > W * 0.95 && maxY - minY > H * 0.95;
+    if (count >= minArea && !isBackground) {
+      slots.push(makeSlot(label, id, W, minX, minY, maxX, maxY));
+    }
+  }
+  return sortSlots(slots);
+}
+
+/* ==================================================================
+   4. Menu frame
+   ================================================================== */
+let plainTile;
+
+function makeTile(label, icon, imgSrc, onClick) {
+  const tile = document.createElement("button");
+  tile.type = "button";
+  tile.className = "tile";
+
+  const thumb = document.createElement("span");
+  thumb.className = "thumb";
+  if (imgSrc) {
+    const img = document.createElement("img");
+    img.src = imgSrc;
+    img.alt = label;
+    thumb.appendChild(img);
+  } else {
+    thumb.textContent = icon;
+  }
+
+  const name = document.createElement("span");
+  name.textContent = label;
+
+  tile.append(thumb, name);
+  tile.onclick = () => onClick(tile);
+  $("frameMenu").appendChild(tile);
+  return tile;
+}
+
+function markTile(active) {
+  for (const tile of $("frameMenu").children) tile.classList.toggle("on", tile === active);
+}
+
+function setInfo(text) {
+  $("info").textContent = text;
+}
+
+/** Info frame + catatan bila jumlah foto tidak sama dengan jumlah kotak. */
+function updateInfo() {
+  if (!frame) {
+    setInfo(`Strip ${shotTotal} foto dengan bingkai putih.`);
+    return;
+  }
+
+  const slots = frame.slots.length;
+  let note = "";
+  if (shotTotal < slots) note = " Foto diulang ke kotak yang tersisa.";
+  else if (shotTotal > slots) note = ` Hanya ${slots} foto pertama yang muat di frame.`;
+  setInfo(`${slots} kotak foto terdeteksi, ${shotTotal} foto per sesi.${note}`);
+}
+
+/** Atur jumlah foto per sesi (dibatasi 1-10) dan perbarui tombol +/-. */
+function setShotTotal(count) {
+  shotTotal = Math.max(MIN_SHOTS, Math.min(MAX_SHOTS, count));
+  $("shotCount").textContent = shotTotal;
+  $("shotMinus").disabled = busy || shotTotal <= MIN_SHOTS;
+  $("shotPlus").disabled = busy || shotTotal >= MAX_SHOTS;
+  updateInfo();
+}
+
+function changeShotTotal(delta) {
+  if (busy) return;
+  setShotTotal(shotTotal + delta);
+  if (!shots.length) {   // belum ada foto: pratinjau mengikuti jumlah baru
+    sessionTotal = shotTotal;
+    renderResult();
+  }
+}
+
+/** Muat gambar frame, deteksi slotnya. Mengembalikan true bila berhasil. */
+async function loadFrame(src) {
+  const img = new Image();
+  img.src = src;
+  try {
+    await img.decode();
+  } catch {
+    setInfo("Gambar frame tidak bisa dimuat. Cek nama file di folder frames/.");
+    return false;
+  }
+
+  const scale = Math.min(1, MAX_FRAME_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(img.naturalWidth * scale);
+  canvas.height = Math.round(img.naturalHeight * scale);
+  canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+
+  let detected;
+  try {
+    detected = detectSlots(canvas);
+  } catch {
+    setInfo("Frame tidak bisa diproses. Buka lewat localhost atau HTTPS (bukan klik dua kali file).");
+    return false;
+  }
+
+  const { slots, columns } = detected;
+  if (!slots.length) {
+    setInfo("Kotak foto tidak ditemukan. Pakai frame dengan kotak foto putih polos atau transparan.");
+    return false;
+  }
+
+  frame = { canvas, slots };
+
+  // Saran awal: isi satu kolom frame. Pengguna bebas mengubahnya (1-10).
+  const perColumn = slots.length % columns === 0 ? slots.length / columns : slots.length;
+  setShotTotal(Math.min(MAX_SHOTS, perColumn));
+  return true;
+}
+
+function usePlainStrip() {
+  frame = null;
+  markTile(plainTile);
+  updateInfo();
+  resetResult();
+}
+
+async function chooseFrame(tile, src) {
+  markTile(tile);
+  if (await loadFrame(src)) {
+    resetResult();
+  } else {
+    frame = null;
+    markTile(plainTile);
+    resetResult();
+  }
+}
+
+function buildFrameMenu() {
+  plainTile = makeTile("Strip sederhana", "▤", "", usePlainStrip);
+
+  for (const f of FRAMES) {
+    makeTile(f.name, "", f.src, (tile) => chooseFrame(tile, f.src));
+  }
+
+  markTile(plainTile);
+}
+
+/* ==================================================================
+   5. Pemotretan
+   ================================================================== */
+/** Ambil satu frame dari video, lengkap dengan efek & mirror. */
+function captureFrame() {
+  const canvas = document.createElement("canvas");
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  const ctx = canvas.getContext("2d");
+
+  ctx.filter = FILTERS[filterName];
+  if ($("mirror").checked) {
+    ctx.translate(canvas.width, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(video, 0, 0);
+  return canvas;
+}
+
+async function flash() {
+  const el = $("flash");
+  el.style.transition = "none";
+  el.style.opacity = 0.9;
+  await sleep(40);
+  el.style.transition = "opacity .35s";
+  el.style.opacity = 0;
+}
+
+function setButtons({ shoot, download, retake }) {
+  $("shootBtn").disabled = !shoot;
+  $("downloadBtn").disabled = !download;
+  $("retakeBtn").disabled = !retake;
+}
+
+async function startSession() {
+  if (busy) return;
+  busy = true;
+  shots = [];
+  sessionTotal = shotTotal;
+  setShotTotal(shotTotal);   // kunci tombol +/- selama sesi
+  setButtons({ shoot: false, download: false, retake: false });
+
+  renderResult();
+  playMusic();
+  for (let i = 0; i < sessionTotal; i++) await shootOne(i);
+  endSession();
+}
+
+async function shootOne(i) {
+  for (let s = Number($("timer").value); s > 0; s--) {
+    $("countdown").textContent = s;
+    await sleep(1000);
+  }
+  $("countdown").textContent = "";
+  shots[i] = captureFrame();
+  await flash();
+  renderResult();
+  await sleep(600);
+}
+
+function endSession() {
+  stopMusic();
+  busy = false;
+  setShotTotal(shotTotal);
+  setButtons({ shoot: true, download: true, retake: true });
+  renderResult();
+}
+
+function resetResult() {
+  shots = [];
+  sessionTotal = shotTotal;
+  setButtons({ shoot: !busy && !!video.srcObject, download: false, retake: false });
+  renderResult();
+}
+
+/* ==================================================================
+   6. Susun hasil
+   ================================================================== */
+
+/** Gambar img memenuhi kotak (crop tengah) dengan sudut membulat. */
+function drawCover(ctx, img, x, y, w, h, radius) {
+  ctx.save();
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, w, h, radius);
+  else ctx.rect(x, y, w, h);
+  ctx.clip();
+
+  const scale = Math.max(w / img.width, h / img.height);
+  const sw = w / scale;
+  const sh = h / scale;
+  ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h);
+  ctx.restore();
+}
+
+/** Foto yang hanya mengisi piksel putih slot (stiker & teks pada frame tetap terlihat). */
+function maskedPhoto(shot, slot) {
+  const canvas = document.createElement("canvas");
+  canvas.width = slot.w;
+  canvas.height = slot.h;
+  const ctx = canvas.getContext("2d");
+  drawCover(ctx, shot, 0, 0, slot.w, slot.h, 0);
+
+  const image = ctx.getImageData(0, 0, slot.w, slot.h);
+  for (let i = 0; i < slot.mask.length; i++) {
+    if (!slot.mask[i]) image.data[i * 4 + 3] = 0;
+  }
+  ctx.putImageData(image, 0, 0);
+  return canvas;
+}
+
+function renderFrameResult() {
+  const { canvas, slots } = frame;
+  const total = sessionTotal;
+  output.width = canvas.width;
+  output.height = canvas.height;
+
+  outCtx.fillStyle = "#fff";
+  outCtx.fillRect(0, 0, output.width, output.height);
+  outCtx.drawImage(canvas, 0, 0);
+
+  slots.forEach((slot, i) => {
+    const shot = shots[i % total];
+    if (shot) outCtx.drawImage(maskedPhoto(shot, slot), slot.x, slot.y);
+  });
+}
+
+function renderPlainStrip() {
+  const { cellW, cellH, border, gap, radius } = PLAIN_STRIP;
+  const total = sessionTotal;
+  const cols = Math.min(total, plainCols || (total <= 4 ? 1 : 2));
+  const rows = Math.ceil(total / cols);
+
+  output.width = border * 2 + cols * cellW + (cols - 1) * gap;
+  output.height = border * 2 + rows * cellH + (rows - 1) * gap;
+
+  outCtx.fillStyle = "#fff";
+  outCtx.fillRect(0, 0, output.width, output.height);
+
+  for (let i = 0; i < total; i++) {
+    const x = border + (i % cols) * (cellW + gap);
+    const y = border + Math.floor(i / cols) * (cellH + gap);
+    if (shots[i]) {
+      drawCover(outCtx, shots[i], x, y, cellW, cellH, radius);
+    } else {
+      outCtx.fillStyle = "rgba(128, 128, 128, 0.25)";
+      outCtx.fillRect(x, y, cellW, cellH);
+    }
+  }
+}
+
+function renderResult() {
+  renderThumbs();
+  if (frame) {
+    renderFrameResult();
+  } else {
+    if (!shots.length) {
+      output.hidden = true;
+      $("emptyHint").hidden = false;
+      return;
+    }
+    renderPlainStrip();
+  }
+  output.hidden = false;
+  $("emptyHint").hidden = true;
+}
+
+/* ==================================================================
+   7. Unduh
+   ================================================================== */
+async function downloadResult() {
+  const blob = await new Promise((resolve) => output.toBlob(resolve, "image/png"));
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = `photobooth-${Date.now()}.png`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+/* ==================================================================
+   8. Inisialisasi
+   ================================================================== */
+async function init() {
+  buildEffects();
+  buildFrameMenu();
+  applyMirror();
+  setShotTotal(DEFAULT_SHOTS);
+
+  $("shotMinus").onclick = () => changeShotTotal(-1);
+  $("shotPlus").onclick = () => changeShotTotal(1);
+
+  $("mirror").onchange = applyMirror;
+  $("shootBtn").onclick = startSession;
+  $("retakeBtn").onclick = resetResult;
+  $("downloadBtn").onclick = downloadResult;
+
+  if (!("filter" in outCtx)) {
+    setInfo("Catatan: Safari mungkin tidak menerapkan efek ke hasil foto.");
+  }
+
+  startCamera();
+
+  // Frame pertama di daftar aktif sejak awal
+  if (FRAMES.length) {
+    const firstTile = $("frameMenu").children[1];
+    await chooseFrame(firstTile, FRAMES[0].src);
+  }
+}
+
+// init() dipanggil di akhir features.js
+</script>
+  <script>
+"use strict";
+
+// ===== GANTI DUA NILAI INI =====
+const ADMIN_PIN = "2468";
+const DRIVE_CLIENT_ID = ""; // OAuth Client ID dari Google Cloud Console
+
+const status = (t) => { $("status").textContent = t; };
+let clipBlob = null;
+
+/* Kamera depan/belakang */
+$("camBtn").onclick = async () => {
+  if (busy) return;
+  video.srcObject?.getTracks().forEach((t) => t.stop());
+  video.srcObject = null;
+  $("shootBtn").disabled = true;
+  facingMode = facingMode === "user" ? "environment" : "user";
+  $("mirror").checked = facingMode === "user";
+  applyMirror();
+  $("camMessage").hidden = false;
+  $("camMessage").textContent = "Mengganti kamera…";
+  await startCamera();
+};
+
+/* Lagu pilihan */
+const song = new Audio();
+song.loop = true;
+let audioCtx, audioOut;
+$("music").onchange = (e) => {
+  const file = e.target.files[0];
+  song.src = file ? URL.createObjectURL(file) : "";
+};
+function playMusic() {
+  if (!song.getAttribute("src")) return;
+  if (!audioCtx) { // agar lagu ikut terekam di video
+    audioCtx = new AudioContext();
+    audioOut = audioCtx.createMediaStreamDestination();
+    const source = audioCtx.createMediaElementSource(song);
+    source.connect(audioCtx.destination);
+    source.connect(audioOut);
+  }
+  audioCtx.resume();
+  song.currentTime = 0;
+  song.play().catch(() => status("Lagu tidak bisa diputar."));
+}
+function stopMusic() { song.pause(); }
+
+/* Ulang satu foto, atur urutan */
+function renderThumbs() {
+  clipBlob = null; // foto berubah, video lama tidak berlaku
+  $("clip").hidden = true;
+  $("videoBtn").disabled = $("driveBtn").disabled = busy || !shots.length;
+  $("thumbs").replaceChildren(...shots.map((shot, i) => {
+    const fig = document.createElement("figure");
+    const pic = document.createElement("canvas");
+    pic.width = 240;
+    pic.height = 180;
+    drawCover(pic.getContext("2d"), shot, 0, 0, 240, 180, 0);
+    const button = (text, label, off, fn) => {
+      const b = document.createElement("button");
+      b.textContent = text;
+      b.ariaLabel = label;
+      b.disabled = busy || off;
+      b.onclick = fn;
+      return b;
+    };
+    const swap = (j) => {
+      [shots[i], shots[j]] = [shots[j], shots[i]];
+      renderResult();
+    };
+    fig.append(pic,
+      button("←", "Geser ke depan", i === 0, () => swap(i - 1)),
+      button("Ulang", `Ulang foto ${i + 1}`, !video.srcObject, () => redo(i)),
+      button("→", "Geser ke belakang", i === shots.length - 1, () => swap(i + 1)));
+    return fig;
+  }));
+}
+async function redo(i) {
+  if (busy) return;
+  busy = true;
+  setButtons({});
+  setShotTotal(shotTotal);
+  renderResult();
+  playMusic();
+  await shootOne(i);
+  endSession();
+}
+$("cols").onchange = (e) => { plainCols = Number(e.target.value); renderResult(); };
+
+/* Video pendek dari hasil foto */
+$("videoBtn").onclick = async () => {
+  if (busy) return;
+  if (!window.MediaRecorder) return status("Browser ini belum bisa membuat video.");
+  busy = true;
+  setButtons({});
+  setShotTotal(shotTotal);
+  renderThumbs();
+  status("Membuat video…");
+  const c = document.createElement("canvas");
+  c.width = 800;
+  c.height = 600;
+  const ctx = c.getContext("2d");
+  const stream = c.captureStream(30);
+  playMusic();
+  if (song.getAttribute("src")) audioOut.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+  const type = ["video/mp4", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t));
+  const recorder = new MediaRecorder(stream, { mimeType: type });
+  const parts = [];
+  recorder.ondataavailable = (e) => parts.push(e.data);
+  const done = new Promise((r) => (recorder.onstop = r));
+  const show = async (img, ms) => {
+    const scale = Math.min(c.width / img.width, c.height / img.height);
+    const w = img.width * scale, h = img.height * scale;
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(33)) {
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, (c.width - w) / 2, (c.height - h) / 2, w, h);
+    }
+  };
+  recorder.start();
+  for (let loop = 0; loop < 3; loop++) for (const shot of shots) await show(shot, 500);
+  await show(output, 2500);
+  recorder.stop();
+  await done;
+  endSession();
+  clipBlob = new Blob(parts, { type });
+  $("clip").src = URL.createObjectURL(clipBlob);
+  $("clip").hidden = false;
+  status("Video siap. Unduh lewat menu video, atau simpan ke Drive.");
+};
+
+/* Simpan ke Google Drive */
+$("driveBtn").onclick = () => {
+  if (!DRIVE_CLIENT_ID) return status("Isi DRIVE_CLIENT_ID di features.js dulu.");
+  if (!window.google) return status("Layanan Google belum termuat. Cek internet.");
+  google.accounts.oauth2.initTokenClient({
+    client_id: DRIVE_CLIENT_ID,
+    scope: "https://www.googleapis.com/auth/drive.file",
+    callback: async ({ access_token }) => {
+      if (!access_token) return status("Izin Drive tidak diberikan.");
+      status("Mengunggah…");
+      const png = await new Promise((r) => output.toBlob(r, "image/png"));
+      const files = [[png, "png"]];
+      if (clipBlob) files.push([clipBlob, clipBlob.type.split("/")[1]]);
+      try {
+        for (const [blob, ext] of files) {
+          const body = new FormData();
+          const meta = { name: `photobooth-${Date.now()}.${ext}` };
+          body.append("metadata", new Blob([JSON.stringify(meta)], { type: "application/json" }));
+          body.append("file", blob);
+          const res = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart",
+            { method: "POST", headers: { Authorization: `Bearer ${access_token}` }, body });
+          if (!res.ok) throw new Error(res.status);
+        }
+        status("Tersimpan di Google Drive.");
+      } catch {
+        status("Gagal mengunggah. Coba lagi.");
+      }
+    },
+  }).requestAccessToken();
+};
+
+/* Frame tambahan: hanya admin (buka halaman dengan ?admin) */
+let isAdmin = false, picked = null;
+const openDB = new Promise((resolve, reject) => {
+  const req = indexedDB.open("photobooth", 1);
+  req.onupgradeneeded = () => req.result.createObjectStore("frames", { autoIncrement: true });
+  req.onsuccess = () => resolve(req.result);
+  req.onerror = () => reject(req.error);
+});
+async function store(mode, fn) {
+  const db = await openDB;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("frames", mode);
+    const req = fn(tx.objectStore("frames"));
+    tx.oncomplete = () => resolve(req.result);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+function addTile(key, { name, blob }) {
+  const url = URL.createObjectURL(blob);
+  return makeTile(name, "", url, (tile) => {
+    if (busy) return;
+    picked = { key, tile };
+    chooseFrame(tile, url);
+  });
+}
+$("addFrame").onclick = () => $("frameFile").click();
+$("frameFile").onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file || !isAdmin) return;
+  const item = { name: file.name.replace(/\.\w+$/, ""), blob: file };
+  const key = await store("readwrite", (s) => s.add(item));
+  addTile(key, item).click();
+  e.target.value = "";
+};
+$("delFrame").onclick = async () => {
+  if (!picked || busy || !confirm("Hapus frame ini?")) return;
+  await store("readwrite", (s) => s.delete(picked.key));
+  picked.tile.remove();
+  picked = null;
+  usePlainStrip();
+};
+(async () => {
+  const keys = await store("readonly", (s) => s.getAllKeys());
+  for (const key of keys) addTile(key, await store("readonly", (s) => s.get(key)));
+  if (new URLSearchParams(location.search).has("admin") && prompt("PIN admin") === ADMIN_PIN) {
+    isAdmin = true;
+    $("adminBar").hidden = false;
+  }
+})();
+
+init();
+</script>
+</body>
+</html>

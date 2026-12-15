@@ -135,6 +135,7 @@ main {
 }
 
 /* ========== Form ========== */
+[hidden] { display: none !important; }
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -224,3 +225,28 @@ button.primary {
 }
 
 .hint { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+
+/* ========== Pengatur jumlah foto ========== */
+.step {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+  border-radius: 50%;
+}
+
+#shotCount {
+  min-width: 24px;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.thumbs figure { margin: 0; width: 120px; display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 4px; }
+.thumbs canvas { grid-column: 1 / -1; width: 100%; border-radius: 6px; }
+.thumbs button { padding: 4px; font-size: 12px; }
+#clip { width: 100%; margin-top: 8px; }
+#music { max-width: 220px; }

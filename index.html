@@ -27,6 +27,10 @@
         </div>
 
         <div class="row">
+          <button type="button" id="camBtn">🔄 Kamera depan/belakang</button>
+          <label class="field">Lagu <input type="file" id="music" accept="audio/*"></label>
+        </div>
+        <div class="row">
           <button class="primary" id="shootBtn" disabled>📸 Mulai Foto</button>
 
           <label class="field">Timer
@@ -37,6 +41,13 @@
               <option>10</option>
             </select> dtk
           </label>
+
+          <div class="field">Jumlah foto
+            <button type="button" class="step" id="shotMinus" aria-label="Kurangi jumlah foto">−</button>
+            <output id="shotCount">3</output>
+            <button type="button" class="step" id="shotPlus" aria-label="Tambah jumlah foto">+</button>
+            <span>(1–10)</span>
+          </div>
 
           <label class="field"><input type="checkbox" id="mirror" checked> Mirror</label>
         </div>
@@ -53,6 +64,10 @@
       <div class="card">
         <h2>Frame</h2>
         <div class="frames" id="frameMenu"></div>
+        <div class="row" id="adminBar" hidden>
+          <button type="button" id="addFrame">＋ Tambah frame</button>
+          <button type="button" id="delFrame">Hapus frame terpilih</button>
+        </div>
         <input type="file" id="frameFile" accept="image/*" hidden>
         <p class="hint" id="info"></p>
       </div>
@@ -65,6 +80,18 @@
           <p class="hint" id="emptyHint">Belum ada foto. Tekan “Mulai Foto”.</p>
         </div>
 
+        <label class="field">Tata letak strip
+          <select id="cols"><option value="0">Otomatis</option><option value="1">1 kolom</option><option value="2">2 kolom</option><option value="3">3 kolom</option></select>
+        </label>
+        <div class="thumbs" id="thumbs"></div>
+
+        <div class="row">
+          <button type="button" id="videoBtn" disabled>🎞 Buat video pendek</button>
+          <button type="button" id="driveBtn" disabled>☁ Simpan ke Drive</button>
+        </div>
+        <p class="hint" id="status" role="status"></p>
+        <video id="clip" controls playsinline hidden></video>
+
         <div class="row">
           <button class="primary" id="downloadBtn" disabled>⬇ Unduh PNG</button>
           <button id="retakeBtn" disabled>Ulangi</button>
@@ -73,6 +100,8 @@
     </section>
   </main>
 
+  <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="app.js"></script>
+  <script src="features.js"></script>
 </body>
 </html>

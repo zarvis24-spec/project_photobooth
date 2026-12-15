@@ -24,10 +24,12 @@ const FILTERS = {
 
 const MAX_FRAME_SIDE = 2400;  // sisi terpanjang frame (px); lebih besar akan diperkecil
 const WHITE_THRESHOLD = 250;  // piksel dianggap "putih" bila R, G, B >= nilai ini
-const MAX_SHOTS = 8;
+const MIN_SHOTS = 1;      // jumlah foto per sesi bisa diatur 1 sampai 10
+const MAX_SHOTS = 10;
+const DEFAULT_SHOTS = 3;
 
-// Strip sederhana (tanpa frame): 3 foto vertikal dengan bingkai putih
-const PLAIN_STRIP = { shots: 3, cellW: 600, cellH: 450, border: 32, gap: 16, radius: 8 };
+// Strip sederhana (tanpa frame): 1 kolom (sampai 4 foto) atau 2 kolom (lebih dari 4 foto)
+const PLAIN_STRIP = { cellW: 600, cellH: 450, border: 32, gap: 16, radius: 8 };
 
 /* ==================================================================
    Helper & state
@@ -39,10 +41,14 @@ const video = $("video");
 const output = $("output");
 const outCtx = output.getContext("2d");
 
+let facingMode = "user";
+let plainCols = 0;          // 0 = otomatis
 let shots = [];             // foto mentah (canvas) hasil jepretan
 let busy = false;           // true selama sesi pemotretan
 let filterName = "Normal";
-let frame = null;           // { canvas, slots, shotsNeeded } atau null = strip sederhana
+let frame = null;           // { canvas, slots } atau null = strip sederhana
+let shotTotal = DEFAULT_SHOTS;    // jumlah foto yang diatur pengguna (1-10)
+let sessionTotal = DEFAULT_SHOTS; // jumlah foto pada hasil yang sedang ditampilkan
 
 /* ==================================================================
    1. Efek
@@ -76,7 +82,7 @@ async function startCamera() {
 
   try {
     video.srcObject = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 960 } },
+      video: { facingMode, width: { ideal: 1280 }, height: { ideal: 960 } },
       audio: false,
     });
     await video.play();
@@ -210,7 +216,7 @@ function detectSlots(canvas) {
 /* ==================================================================
    4. Menu frame
    ================================================================== */
-let plainTile, uploadTile;
+let plainTile;
 
 function makeTile(label, icon, imgSrc, onClick) {
   const tile = document.createElement("button");
@@ -245,6 +251,38 @@ function setInfo(text) {
   $("info").textContent = text;
 }
 
+/** Info frame + catatan bila jumlah foto tidak sama dengan jumlah kotak. */
+function updateInfo() {
+  if (!frame) {
+    setInfo(`Strip ${shotTotal} foto dengan bingkai putih.`);
+    return;
+  }
+
+  const slots = frame.slots.length;
+  let note = "";
+  if (shotTotal < slots) note = " Foto diulang ke kotak yang tersisa.";
+  else if (shotTotal > slots) note = ` Hanya ${slots} foto pertama yang muat di frame.`;
+  setInfo(`${slots} kotak foto terdeteksi, ${shotTotal} foto per sesi.${note}`);
+}
+
+/** Atur jumlah foto per sesi (dibatasi 1-10) dan perbarui tombol +/-. */
+function setShotTotal(count) {
+  shotTotal = Math.max(MIN_SHOTS, Math.min(MAX_SHOTS, count));
+  $("shotCount").textContent = shotTotal;
+  $("shotMinus").disabled = busy || shotTotal <= MIN_SHOTS;
+  $("shotPlus").disabled = busy || shotTotal >= MAX_SHOTS;
+  updateInfo();
+}
+
+function changeShotTotal(delta) {
+  if (busy) return;
+  setShotTotal(shotTotal + delta);
+  if (!shots.length) {   // belum ada foto: pratinjau mengikuti jumlah baru
+    sessionTotal = shotTotal;
+    renderResult();
+  }
+}
+
 /** Muat gambar frame, deteksi slotnya. Mengembalikan true bila berhasil. */
 async function loadFrame(src) {
   const img = new Image();
@@ -276,21 +314,18 @@ async function loadFrame(src) {
     return false;
   }
 
-  const perColumn = slots.length % columns === 0 ? slots.length / columns : slots.length;
-  const shotsNeeded = Math.min(MAX_SHOTS, perColumn);
-  frame = { canvas, slots, shotsNeeded };
+  frame = { canvas, slots };
 
-  setInfo(
-    `${slots.length} kotak foto terdeteksi, ${shotsNeeded} foto per sesi` +
-    (slots.length > shotsNeeded ? " (foto diulang ke kolom lain)." : ".")
-  );
+  // Saran awal: isi satu kolom frame. Pengguna bebas mengubahnya (1-10).
+  const perColumn = slots.length % columns === 0 ? slots.length / columns : slots.length;
+  setShotTotal(Math.min(MAX_SHOTS, perColumn));
   return true;
 }
 
 function usePlainStrip() {
   frame = null;
   markTile(plainTile);
-  setInfo(`Strip ${PLAIN_STRIP.shots} foto dengan bingkai putih.`);
+  updateInfo();
   resetResult();
 }
 
@@ -312,23 +347,12 @@ function buildFrameMenu() {
     makeTile(f.name, "", f.src, (tile) => chooseFrame(tile, f.src));
   }
 
-  uploadTile = makeTile("Upload frame", "📁", "", () => $("frameFile").click());
-  $("frameFile").onchange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const url = URL.createObjectURL(file);
-    await chooseFrame(uploadTile, url);
-    URL.revokeObjectURL(url);
-  };
-
   markTile(plainTile);
 }
 
 /* ==================================================================
    5. Pemotretan
    ================================================================== */
-const shotsNeeded = () => (frame ? frame.shotsNeeded : PLAIN_STRIP.shots);
-
 /** Ambil satu frame dari video, lengkap dengan efek & mirror. */
 function captureFrame() {
   const canvas = document.createElement("canvas");
@@ -364,30 +388,39 @@ async function startSession() {
   if (busy) return;
   busy = true;
   shots = [];
+  sessionTotal = shotTotal;
+  setShotTotal(shotTotal);   // kunci tombol +/- selama sesi
   setButtons({ shoot: false, download: false, retake: false });
 
-  const seconds = Number($("timer").value);
   renderResult();
+  playMusic();
+  for (let i = 0; i < sessionTotal; i++) await shootOne(i);
+  endSession();
+}
 
-  for (let i = 0; i < shotsNeeded(); i++) {
-    for (let s = seconds; s > 0; s--) {
-      $("countdown").textContent = s;
-      await sleep(1000);
-    }
-    $("countdown").textContent = "";
-
-    shots.push(captureFrame());
-    await flash();
-    renderResult();
-    await sleep(600);
+async function shootOne(i) {
+  for (let s = Number($("timer").value); s > 0; s--) {
+    $("countdown").textContent = s;
+    await sleep(1000);
   }
+  $("countdown").textContent = "";
+  shots[i] = captureFrame();
+  await flash();
+  renderResult();
+  await sleep(600);
+}
 
+function endSession() {
+  stopMusic();
   busy = false;
+  setShotTotal(shotTotal);
   setButtons({ shoot: true, download: true, retake: true });
+  renderResult();
 }
 
 function resetResult() {
   shots = [];
+  sessionTotal = shotTotal;
   setButtons({ shoot: !busy && !!video.srcObject, download: false, retake: false });
   renderResult();
 }
@@ -428,7 +461,8 @@ function maskedPhoto(shot, slot) {
 }
 
 function renderFrameResult() {
-  const { canvas, slots, shotsNeeded: total } = frame;
+  const { canvas, slots } = frame;
+  const total = sessionTotal;
   output.width = canvas.width;
   output.height = canvas.height;
 
@@ -443,25 +477,31 @@ function renderFrameResult() {
 }
 
 function renderPlainStrip() {
-  const { shots: total, cellW, cellH, border, gap, radius } = PLAIN_STRIP;
-  output.width = cellW + border * 2;
-  output.height = border * 2 + total * cellH + (total - 1) * gap;
+  const { cellW, cellH, border, gap, radius } = PLAIN_STRIP;
+  const total = sessionTotal;
+  const cols = Math.min(total, plainCols || (total <= 4 ? 1 : 2));
+  const rows = Math.ceil(total / cols);
+
+  output.width = border * 2 + cols * cellW + (cols - 1) * gap;
+  output.height = border * 2 + rows * cellH + (rows - 1) * gap;
 
   outCtx.fillStyle = "#fff";
   outCtx.fillRect(0, 0, output.width, output.height);
 
   for (let i = 0; i < total; i++) {
-    const y = border + i * (cellH + gap);
+    const x = border + (i % cols) * (cellW + gap);
+    const y = border + Math.floor(i / cols) * (cellH + gap);
     if (shots[i]) {
-      drawCover(outCtx, shots[i], border, y, cellW, cellH, radius);
+      drawCover(outCtx, shots[i], x, y, cellW, cellH, radius);
     } else {
       outCtx.fillStyle = "rgba(128, 128, 128, 0.25)";
-      outCtx.fillRect(border, y, cellW, cellH);
+      outCtx.fillRect(x, y, cellW, cellH);
     }
   }
 }
 
 function renderResult() {
+  renderThumbs();
   if (frame) {
     renderFrameResult();
   } else {
@@ -497,6 +537,10 @@ async function init() {
   buildEffects();
   buildFrameMenu();
   applyMirror();
+  setShotTotal(DEFAULT_SHOTS);
+
+  $("shotMinus").onclick = () => changeShotTotal(-1);
+  $("shotPlus").onclick = () => changeShotTotal(1);
 
   $("mirror").onchange = applyMirror;
   $("shootBtn").onclick = startSession;
@@ -516,4 +560,4 @@ async function init() {
   }
 }
 
-init();
+// init() dipanggil di akhir features.js
