@@ -1,7 +1,6 @@
 "use strict";
 
-// ===== GANTI DUA NILAI INI =====
-const ADMIN_PIN = "2468";
+// ===== GANTI NILAI INI (opsional, untuk simpan ke Drive) =====
 const DRIVE_CLIENT_ID = ""; // OAuth Client ID dari Google Cloud Console
 
 const status = (t) => { $("status").textContent = t; };
@@ -159,8 +158,8 @@ $("driveBtn").onclick = () => {
   }).requestAccessToken();
 };
 
-/* Frame tambahan: hanya admin (buka halaman dengan ?admin) */
-let isAdmin = false, picked = null;
+/* Upload frame sendiri (tersimpan di browser ini) */
+let picked = null;
 const openDB = new Promise((resolve, reject) => {
   const req = indexedDB.open("photobooth", 1);
   req.onupgradeneeded = () => req.result.createObjectStore("frames", { autoIncrement: true });
@@ -187,14 +186,16 @@ function addTile(key, { name, blob }) {
 $("addFrame").onclick = () => $("frameFile").click();
 $("frameFile").onchange = async (e) => {
   const file = e.target.files[0];
-  if (!file || !isAdmin) return;
+  if (!file) return;
   const item = { name: file.name.replace(/\.\w+$/, ""), blob: file };
   const key = await store("readwrite", (s) => s.add(item));
   addTile(key, item).click();
   e.target.value = "";
 };
 $("delFrame").onclick = async () => {
-  if (!picked || busy || !confirm("Hapus frame ini?")) return;
+  if (busy) return;
+  if (!picked || !picked.tile.classList.contains("on")) return setInfo("Pilih frame hasil upload dulu untuk menghapusnya.");
+  if (!confirm("Hapus frame ini?")) return;
   await store("readwrite", (s) => s.delete(picked.key));
   picked.tile.remove();
   picked = null;
@@ -203,10 +204,6 @@ $("delFrame").onclick = async () => {
 (async () => {
   const keys = await store("readonly", (s) => s.getAllKeys());
   for (const key of keys) addTile(key, await store("readonly", (s) => s.get(key)));
-  if (new URLSearchParams(location.search).has("admin") && prompt("PIN admin") === ADMIN_PIN) {
-    isAdmin = true;
-    $("adminBar").hidden = false;
-  }
 })();
 
 init();

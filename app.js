@@ -8,7 +8,10 @@
    Tambah frame baru: simpan gambarnya di folder frames/, lalu tambah satu baris di sini.
    Kotak foto pada gambar harus berwarna putih polos (JPG) atau transparan (PNG). */
 const FRAMES = [
-  { name: "Voice Master → IBDR", src: "frames/voice-master-ibdr.jpg" },
+  { name: "Tiket IBDR (1 kolom)", src: "frames/tiket-ibdr-1kolom.jpg" },
+  { name: "Tiket IBDR (2 kolom)", src: "frames/tiket-ibdr-2kolom.jpg" },
+  { name: "VM Goes to Pesantren", src: "frames/vm-goes-to-pesantren.jpg" },
+  { name: "Koran Voice Master", src: "frames/koran-voice-master.jpg" },
   // { name: "Nama frame", src: "frames/nama-file.png" },
 ];
 
